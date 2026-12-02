@@ -344,11 +344,16 @@ footer a{color:#B8BAC3}footer a:hover{color:var(--white)}
     if (ok) hideTimer = setTimeout(function () { box.className = ''; box.textContent = ''; }, 8000);
   }
 
+  // Spam check: the server rejects sends that come too fast after the page loads
+  var loadedAt = Date.now();
+
   form.addEventListener('submit', function (e) {
     if (!window.fetch) return; // very old browsers: normal post
     e.preventDefault();
     btn.disabled = true;
-    fetch(form.action, { method: 'POST', body: new FormData(form), headers: { 'X-Requested-With': 'fetch' } })
+    var data = new FormData(form);
+    data.append('t', String(Date.now() - loadedAt));
+    fetch(form.action, { method: 'POST', body: data, headers: { 'X-Requested-With': 'fetch' } })
       .then(function (r) { return r.json(); })
       .then(function (d) { show(d.ok); if (d.ok) form.reset(); })
       .catch(function () { show(false); })

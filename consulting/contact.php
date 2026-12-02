@@ -29,8 +29,40 @@ if (!empty($_POST['website'])) {
     respond(true);
 }
 
+// Spam check 2: only accept sends made from the page itself (its script adds this header)
+if (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') !== 'fetch') {
+    respond(true);
+}
+
+// Spam check 3: people need more than 3 seconds to fill the form, bots don't
+if ((int) ($_POST['t'] ?? 0) < 3000) {
+    respond(true);
+}
+
 $email   = trim($_POST['email'] ?? '');
 $message = trim($_POST['message'] ?? '');
+
+// Spam check 4: enquiries don't need links, spam almost always has them
+if (preg_match('~https?://|www\.|\[url|<a\s~i', $message)) {
+    respond(true);
+}
+
+// Spam check 5: at most 3 sends per hour from the same connection
+$ipKey    = hash('sha256', $_SERVER['REMOTE_ADDR'] ?? 'unknown');
+$rateFile = sys_get_temp_dir() . '/cxgals_form_' . $ipKey;
+$now      = time();
+$recent   = [];
+if (is_file($rateFile)) {
+    $saved  = json_decode((string) @file_get_contents($rateFile), true);
+    $recent = array_values(array_filter(is_array($saved) ? $saved : [], function ($t) use ($now) {
+        return is_int($t) && $t > $now - 3600;
+    }));
+}
+if (count($recent) >= 3) {
+    respond(false);
+}
+$recent[] = $now;
+@file_put_contents($rateFile, json_encode($recent), LOCK_EX);
 
 if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
     respond(false);
